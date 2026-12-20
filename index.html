@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10291F" />
+  <meta name="description" content="Тайный Санта — современная онлайн-платформа для организации обмена подарками с приватной жеребьёвкой и личными вишлистами." />
+  <title>Тайный Санта — Secret Santa</title>
+
+  <!-- Favicon (inline festive SVG) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310291F'/%3E%3Cpath d='M32 10 L14 44 H50 Z' fill='%23C73535'/%3E%3Ccircle cx='32' cy='10' r='5' fill='%23FFF4DC'/%3E%3Crect x='12' y='42' width='40' height='8' rx='4' fill='%23FFF4DC'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts with Cyrillic support -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Animated Snow Canvas -->
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+  <!-- Decorative corner pine branches / sparkles -->
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <!-- Firebase Config Warning Banner (shown only if firebase.js is not configured) -->
+  <div id="config-warning" class="config-warning hidden" role="alert">
+    <div class="container config-warning-inner">
+      <div class="config-warning-icon" aria-hidden="true">⚠️</div>
+      <div>
+        <strong>Требуется настройка Firebase.</strong>
+        Вставьте ваши ключи проекта в файл <code>js/firebase.js</code> и выполните шаги из <code>README.md</code>, чтобы комнаты, вишлисты и жеребьёвка заработали.
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#home" class="brand" id="nav-home-link" aria-label="Тайный Санта — На главную">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="40" height="40" rx="10" fill="rgba(243,201,107,0.14)" stroke="#F3C96B" stroke-width="1.5"/>
+            <path d="M20 7C14 14 10 21 9 28H31C30 21 26 14 20 7Z" fill="#C73535"/>
+            <rect x="7" y="27" width="26" height="6" rx="3" fill="#FFF4DC"/>
+            <circle cx="20" cy="7" r="3.2" fill="#FFF4DC"/>
+            <circle cx="15" cy="22" r="1.2" fill="#F3C96B"/>
+            <circle cx="24" cy="19" r="1.2" fill="#F3C96B"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-logo">SECRET SANTA</span>
+          <span class="brand-sub">Тайный Санта</span>
+        </span>
+      </a>
+
+      <nav class="header-actions" aria-label="Навигация">
+        <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-back-home">
+          ← На главную
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-leave-view">
+          Выйти из комнаты
+        </button>
+        <div id="user-pill" class="user-pill hidden" aria-live="polite">
+          <span class="user-dot"></span>
+          <span id="user-pill-name">Гость</span>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main App Container -->
+  <main class="main-content">
+    <!-- ==================== VIEW 1: HOME ==================== -->
+    <section id="view-home" class="view active" aria-labelledby="hero-title">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="eyebrow-star" aria-hidden="true">✦</span>
+            <span>Новогодний обмен подарками</span>
+          </div>
+          <div class="hero-logo-text">SECRET SANTA</div>
+          <h1 id="hero-title" class="hero-title">Тайный Санта</h1>
+          <p class="hero-subtitle">Подари немного новогоднего волшебства</p>
+          <p class="hero-description">
+            Создайте приватную комнату для друзей, семьи или коллег, соберите личные вишлисты со ссылками на подарки и проведите честную серверную жеребьёвку — никто не узнает, кто кому дарит.
+          </p>
+
+          <div class="hero-cta">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-open-create">
+              <span>🎄 Создать комнату</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-lg" id="btn-open-join">
+              <span>🎁 Присоединиться к комнате</span>
+            </button>
+          </div>
+
+          <div class="hero-features">
+            <div class="hero-feature-item">
+              <span class="feature-icon" aria-hidden="true">🔒</span>
+              <span>Приватная жеребьёвка на сервере</span>
+            </div>
+            <div class="hero-feature-item">
+              <span class="feature-icon" aria-hidden="true">📜</span>
+              <span>Секретные вишлисты со ссылками</span>
+            </div>
+            <div class="hero-feature-item">
+              <span class="feature-icon" aria-hidden="true">⚡</span>
+              <span>Без регистрации и паролей</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="illustration-frame">
+            <!-- Custom Festive Classic Christmas SVG Illustration -->
+            <svg viewBox="0 0 460 460" fill="none" xmlns="http://www.w3.org/2000/svg" class="christmas-svg">
+              <defs>
+                <radialGradient id="aura" cx="50%" cy="45%" r="50%">
+                  <stop offset="0%" stop-color="#F3C96B" stop-opacity="0.32"/>
+                  <stop offset="65%" stop-color="#1E4A36" stop-opacity="0.18"/>
+                  <stop offset="100%" stop-color="#10291F" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="treeGrad" x1="230" y1="60" x2="230" y2="335" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#2A6A4E"/>
+                  <stop offset="1" stop-color="#133A29"/>
+                </linearGradient>
+                <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop stop-color="#FFE6A3"/>
+                  <stop offset="1" stop-color="#D9A33A"/>
+                </linearGradient>
+                <linearGradient id="redGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop stop-color="#E04848"/>
+                  <stop offset="1" stop-color="#9E2222"/>
+                </linearGradient>
+                <linearGradient id="creamGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop stop-color="#FFFFFF"/>
+                  <stop offset="1" stop-color="#F2E2BF"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Warm Holiday Aura -->
+              <circle cx="230" cy="220" r="205" fill="url(#aura)"/>
+
+              <!-- Golden Wreath Ring -->
+              <circle cx="230" cy="228" r="176" stroke="#F3C96B" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="6 8"/>
+              <circle cx="230" cy="228" r="164" stroke="#F3C96B" stroke-opacity="0.18" stroke-width="1"/>
+
+              <!-- Stars & Sparkles -->
+              <path d="M98 118L102 128L112 132L102 136L98 146L94 136L84 132L94 128L98 118Z" fill="#F3C96B" opacity="0.9"/>
+              <path d="M366 138L369 145L376 148L369 151L366 158L363 151L356 148L363 145L366 138Z" fill="#FFF4DC" opacity="0.85"/>
+              <circle cx="132" cy="84" r="3" fill="#FFF4DC" opacity="0.7"/>
+              <circle cx="332" cy="96" r="3.5" fill="#F3C96B" opacity="0.8"/>
+              <circle cx="78" cy="236" r="2.5" fill="#F3C96B" opacity="0.6"/>
+              <circle cx="384" cy="226" r="3" fill="#FFF4DC" opacity="0.6"/>
+
+              <!-- Ground Snow Drift -->
+              <ellipse cx="230" cy="368" rx="156" ry="26" fill="#FFF4DC" fill-opacity="0.95"/>
+              <ellipse cx="230" cy="374" rx="140" ry="18" fill="#E9D8B4" fill-opacity="0.4"/>
+
+              <!-- Tree Trunk -->
+              <rect x="210" y="318" width="40" height="44" rx="6" fill="#5A3921"/>
+
+              <!-- Christmas Tree Layers -->
+              <path d="M230 156L108 326H352L230 156Z" fill="url(#treeGrad)" stroke="#1E523B" stroke-width="2"/>
+              <path d="M230 112L128 262H332L230 112Z" fill="url(#treeGrad)" stroke="#296A4C" stroke-width="2"/>
+              <path d="M230 72L152 194H308L230 72Z" fill="url(#treeGrad)" stroke="#347D5B" stroke-width="2"/>
+
+              <!-- Snow garlands on tree -->
+              <path d="M168 176C195 196 265 196 292 176" stroke="#F3C96B" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 10"/>
+              <path d="M142 246C186 276 274 276 318 246" stroke="#F3C96B" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 11"/>
+              <path d="M122 308C180 338 280 338 338 308" stroke="#F3C96B" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 12"/>
+
+              <!-- Tree Ornaments -->
+              <circle cx="204" cy="156" r="8" fill="url(#redGrad)"/>
+              <circle cx="256" cy="148" r="7" fill="url(#goldGrad)"/>
+              <circle cx="182" cy="218" r="9" fill="url(#goldGrad)"/>
+              <circle cx="234" cy="212" r="10" fill="url(#redGrad)"/>
+              <circle cx="282" cy="226" r="8" fill="url(#creamGrad)"/>
+              <circle cx="160" cy="288" r="10" fill="url(#redGrad)"/>
+              <circle cx="218" cy="296" r="9" fill="url(#creamGrad)"/>
+              <circle cx="272" cy="282" r="10" fill="url(#goldGrad)"/>
+              <circle cx="308" cy="300" r="8" fill="url(#redGrad)"/>
+
+              <!-- Ornament Highlights -->
+              <circle cx="201" cy="153" r="2.2" fill="#FFFFFF" opacity="0.65"/>
+              <circle cx="230" cy="208" r="2.6" fill="#FFFFFF" opacity="0.65"/>
+              <circle cx="156" cy="284" r="2.6" fill="#FFFFFF" opacity="0.65"/>
+              <circle cx="305" cy="297" r="2" fill="#FFFFFF" opacity="0.65"/>
+
+              <!-- Golden Top Star -->
+              <path d="M230 34L238 56L261 56L242 70L249 92L230 78L211 92L218 70L199 56L222 56L230 34Z" fill="url(#goldGrad)" stroke="#FFF4DC" stroke-width="1.5"/>
+
+              <!-- Left Gift Box (Red & Gold) -->
+              <g>
+                <rect x="108" y="316" width="68" height="54" rx="7" fill="url(#redGrad)"/>
+                <rect x="102" y="304" width="80" height="18" rx="5" fill="#D93F3F"/>
+                <rect x="136" y="304" width="12" height="66" fill="url(#goldGrad)"/>
+                <path d="M142 304C132 288 112 292 122 304H142Z" fill="#F3C96B"/>
+                <path d="M142 304C152 288 172 292 162 304H142Z" fill="#F3C96B"/>
+              </g>
+
+              <!-- Right Gift Box (Cream & Red) -->
+              <g>
+                <rect x="282" y="324" width="70" height="46" rx="7" fill="url(#creamGrad)"/>
+                <rect x="276" y="312" width="82" height="16" rx="5" fill="#FFF8E9"/>
+                <rect x="311" y="312" width="12" height="58" fill="url(#redGrad)"/>
+                <path d="M317 312C307 296 289 300 299 312H317Z" fill="#C73535"/>
+                <path d="M317 312C327 296 345 300 335 312H317Z" fill="#C73535"/>
+              </g>
+
+              <!-- Center Small Gift Box (Gold & Red) -->
+              <g>
+                <rect x="198" y="338" width="62" height="40" rx="6" fill="url(#goldGrad)"/>
+                <rect x="194" y="328" width="70" height="14" rx="4" fill="#F9D98C"/>
+                <rect x="224" y="328" width="10" height="50" fill="url(#redGrad)"/>
+                <path d="M229 328C221 316 206 319 214 328H229Z" fill="#C73535"/>
+                <path d="M229 328C237 316 252 319 244 328H229Z" fill="#C73535"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- How it works strip -->
+      <div class="container steps-strip">
+        <article class="step-card">
+          <div class="step-num">1</div>
+          <h3>Создайте комнату</h3>
+          <p>Укажите название, бюджет и дату обмена. Поделитесь ссылкой с участниками.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">2</div>
+          <h3>Соберите вишлисты</h3>
+          <p>Каждый добавляет желаемые подарки со ссылками и примерной ценой в тайне от других.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">3</div>
+          <h3>Запустите жеребьёвку</h3>
+          <p>Сервер случайным образом распределяет пары и открывает вам только вашего получателя.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: CREATE ROOM ==================== -->
+    <section id="view-create" class="view" aria-labelledby="create-title">
+      <div class="container form-view-container">
+        <div class="card card-elevated form-card">
+          <div class="card-header">
+            <span class="card-badge">Новая комната</span>
+            <h2 id="create-title">Создать комнату</h2>
+            <p class="card-subtitle">Вы станете организатором и первым участником. После создания вы получите код и ссылку-приглашение.</p>
+          </div>
+
+          <form id="form-create-room" class="app-form" novalidate>
+            <div class="form-group">
+              <label for="create-host-name">Ваше имя <span class="req">*</span></label>
+              <input type="text" id="create-host-name" name="hostName" placeholder="Например, Алина" maxlength="50" required autocomplete="name" />
+            </div>
+
+            <div class="form-group">
+              <label for="create-room-name">Название комнаты <span class="req">*</span></label>
+              <input type="text" id="create-room-name" name="roomName" placeholder="Например, Новый год с командой" maxlength="80" required />
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="create-max-participants">Макс. участников <span class="opt">(необязательно)</span></label>
+                <input type="number" id="create-max-participants" name="maxParticipants" min="3" max="200" placeholder="Без ограничений" />
+              </div>
+
+              <div class="form-group">
+                <label for="create-budget">Бюджет подарка <span class="opt">(необязательно)</span></label>
+                <input type="text" id="create-budget" name="budget" maxlength="40" placeholder="Например, до 15 000 ₸" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="create-exchange-date">Дата обмена подарками <span class="opt">(необязательно)</span></label>
+              <input type="date" id="create-exchange-date" name="exchangeDate" />
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-submit-create">
+                Создать и получить ссылку
+              </button>
+              <button type="button" class="btn btn-ghost btn-block" data-goto="home">
+                Отмена
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: JOIN ROOM ==================== -->
+    <section id="view-join" class="view" aria-labelledby="join-title">
+      <div class="container form-view-container">
+        <div class="card card-elevated form-card">
+          <div class="card-header">
+            <span class="card-badge">Вход по приглашению</span>
+            <h2 id="join-title">Присоединиться к комнате</h2>
+            <p class="card-subtitle" id="join-subtitle">Введите код комнаты и своё имя, чтобы стать участником и добавить вишлист.</p>
+          </div>
+
+          <div id="join-room-preview" class="room-preview hidden">
+            <div class="room-preview-title" id="join-preview-name">—</div>
+            <div class="room-preview-meta" id="join-preview-meta"></div>
+          </div>
+
+          <form id="form-join-room" class="app-form" novalidate>
+            <div class="form-group">
+              <label for="join-room-code">Код комнаты <span class="req">*</span></label>
+              <input type="text" id="join-room-code" name="roomCode" placeholder="Например, ABC123" maxlength="10" required autocomplete="off" class="input-code" />
+            </div>
+
+            <div class="form-group">
+              <label for="join-user-name">Ваше имя <span class="req">*</span></label>
+              <input type="text" id="join-user-name" name="userName" placeholder="Как вас будут видеть участники?" maxlength="50" required autocomplete="name" />
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-submit-join">
+                Войти в комнату
+              </button>
+              <button type="button" class="btn btn-ghost btn-block" data-goto="home">
+                Отмена
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: ROOM DASHBOARD ==================== -->
+    <section id="view-room" class="view" aria-labelledby="room-title">
+      <div class="container room-container">
+        <!-- Room Banner -->
+        <div class="card room-banner">
+          <div class="room-banner-main">
+            <div class="room-status-row">
+              <span id="room-status-badge" class="status-badge status-waiting">Ожидание жеребьёвки</span>
+              <span id="room-host-badge" class="host-badge hidden">👑 Вы организатор</span>
+            </div>
+            <h2 id="room-title" class="room-title">Комната</h2>
+            <div id="room-meta" class="room-meta"></div>
+          </div>
+
+          <div class="room-share-box">
+            <div class="share-label">Код комнаты</div>
+            <div class="share-code-row">
+              <span id="room-code-display" class="room-code-display">------</span>
+              <button type="button" class="btn btn-gold btn-sm" id="btn-copy-code" title="Скопировать код">
+                Копировать код
+              </button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-copy-link">
+              🔗 Скопировать ссылку приглашения
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabs Navigation inside Room -->
+        <div class="room-tabs" role="tablist" aria-label="Разделы комнаты">
+          <button type="button" class="room-tab active" role="tab" aria-selected="true" data-tab="overview" id="tab-btn-overview">
+            Обзор и участники
+          </button>
+          <button type="button" class="room-tab" role="tab" aria-selected="false" data-tab="wishlist" id="tab-btn-wishlist">
+            Мой вишлист <span class="tab-count" id="my-wishlist-count">0</span>
+          </button>
+          <button type="button" class="room-tab" role="tab" aria-selected="false" data-tab="result" id="tab-btn-result">
+            Мой получатель
+          </button>
+        </div>
+
+        <!-- TAB 1: OVERVIEW & PARTICIPANTS -->
+        <div id="tab-overview" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-overview">
+          <div class="room-grid">
+            <!-- Draw Control / Waiting Card -->
+            <div class="card card-accent" id="draw-panel">
+              <!-- Waiting state -->
+              <div id="draw-waiting-state">
+                <div class="panel-icon" aria-hidden="true">🎲</div>
+                <h3 id="draw-waiting-title">Ожидаем жеребьёвку</h3>
+                <p id="draw-waiting-desc" class="muted-text">
+                  Пока участники собираются и заполняют свои вишлисты. Для начала нужно минимум 3 участника.
+                </p>
+
+                <div class="draw-progress">
+                  <div class="draw-progress-text">
+                    <span>Участников в комнате:</span>
+                    <strong id="draw-participant-count">0 / 3 мин.</strong>
+                  </div>
+                  <div class="progress-bar">
+                    <div class="progress-fill" id="draw-progress-fill" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <div id="host-draw-controls" class="hidden">
+                  <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-run-draw" disabled>
+                    🎅 Запустить жеребьёвку
+                  </button>
+                  <p class="tiny-note">
+                    После запуска список участников фиксируется, и каждый увидит только своего получателя.
+                  </p>
+                </div>
+
+                <div id="member-waiting-note" class="info-callout">
+                  <span>⏳</span>
+                  <span>Организатор скоро запустит жеребьёвку. А пока добавьте свои желания во вкладке «Мой вишлист».</span>
+                </div>
+              </div>
+
+              <!-- Drawn state summary -->
+              <div id="draw-done-state" class="hidden">
+                <div class="panel-icon" aria-hidden="true">✨</div>
+                <h3>Жеребьёвка проведена!</h3>
+                <p class="muted-text">
+                  Каждый участник уже получил своего подопечного. Посмотреть, кому вы дарите подарок, можно в разделе «Мой получатель».
+                </p>
+                <button type="button" class="btn btn-gold btn-lg btn-block" id="btn-goto-result">
+                  🎁 Узнать, кому я дарю
+                </button>
+
+                <div id="host-reset-controls" class="host-reset-box hidden">
+                  <p class="tiny-note">Нужно добавить нового участника или переиграть? Только организатор может сбросить текущую жеребьёвку.</p>
+                  <button type="button" class="btn btn-ghost-danger btn-sm btn-block" id="btn-reset-draw">
+                    Сбросить жеребьёвку
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Participants List Card -->
+            <div class="card">
+              <div class="card-head-inline">
+                <div>
+                  <h3>Участники</h3>
+                  <p class="muted-text small">Кто кому дарит — скрыто от всех, включая организатора.</p>
+                </div>
+                <span class="count-pill" id="participants-count-pill">0</span>
+              </div>
+
+              <ul id="participants-list" class="participants-list" aria-live="polite">
+                <!-- Rendered dynamically -->
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: MY WISHLIST -->
+        <div id="tab-wishlist" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-wishlist">
+          <div class="wishlist-layout">
+            <!-- Add/Edit Wish Form -->
+            <div class="card wishlist-form-card">
+              <div class="card-head-inline">
+                <h3 id="wish-form-title">Добавить желание</h3>
+                <button type="button" class="btn btn-ghost btn-xs hidden" id="btn-cancel-edit-wish">Отмена</button>
+              </div>
+              <p class="muted-text small">
+                Ваш вишлист виден только вам и после жеребьёвки откроется вашему Тайному Санте.
+              </p>
+
+              <form id="form-wish" class="app-form" novalidate>
+                <input type="hidden" id="wish-edit-id" value="" />
+
+                <div class="form-group">
+                  <label for="wish-title">Название подарка <span class="req">*</span></label>
+                  <input type="text" id="wish-title" placeholder="Например, Беспроводные наушники" maxlength="100" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="wish-url">Ссылка на товар <span class="opt">(необязательно)</span></label>
+                  <input type="url" id="wish-url" placeholder="https://example.com/product" maxlength="500" />
+                </div>
+
+                <div class="form-group">
+                  <label for="wish-price">Примерная стоимость <span class="opt">(необязательно)</span></label>
+                  <input type="text" id="wish-price" placeholder="Например, 15 000 ₸" maxlength="40" />
+                </div>
+
+                <div class="form-group">
+                  <label for="wish-description">Короткое описание <span class="opt">(необязательно)</span></label>
+                  <textarea id="wish-description" rows="3" placeholder="Цвет, размер, любимый бренд или пожелание..." maxlength="400"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="btn-save-wish">
+                  🎁 Добавить в вишлист
+                </button>
+              </form>
+            </div>
+
+            <!-- My Wishes List -->
+            <div class="card wishlist-list-card">
+              <div class="card-head-inline">
+                <h3>Мои желания</h3>
+                <span class="count-pill" id="my-wishes-badge">0</span>
+              </div>
+
+              <div id="my-wishlist-container" class="wish-grid" aria-live="polite">
+                <!-- Rendered dynamically -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: RESULT (MY RECIPIENT) -->
+        <div id="tab-result" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-result">
+          <!-- Before draw -->
+          <div id="result-before-draw" class="card empty-state-card">
+            <div class="empty-icon" aria-hidden="true">🎄</div>
+            <h3>Жеребьёвка ещё не проведена</h3>
+            <p class="muted-text">
+              Как только организатор запустит жеребьёвку, здесь появится имя человека, которому вы дарите подарок, и его личный вишлист.
+            </p>
+            <button type="button" class="btn btn-secondary" data-switch-tab="wishlist">
+              Перейти к моему вишлисту
+            </button>
+          </div>
+
+          <!-- After draw -->
+          <div id="result-after-draw" class="hidden">
+            <div class="card result-hero-card">
+              <div class="result-ornament" aria-hidden="true">✦ ❄ ✦</div>
+              <div class="result-label">ТЫ — ТАЙНЫЙ САНТА ДЛЯ...</div>
+              <div class="result-avatar" id="recipient-avatar" aria-hidden="true">?</div>
+              <div class="result-name" id="recipient-name">Загрузка...</div>
+              <p class="result-note">
+                Тс-с! Не раскрывайте свой секрет до момента вручения подарка.
+              </p>
+              <button type="button" class="btn btn-gold btn-lg" id="btn-toggle-recipient-wishlist">
+                🎁 Посмотреть вишлист
+              </button>
+            </div>
+
+            <!-- Recipient's Wishlist Section -->
+            <div id="recipient-wishlist-section" class="card recipient-wishlist-card hidden">
+              <div class="card-head-inline">
+                <div>
+                  <h3>Вишлист получателя</h3>
+                  <p class="muted-text small" id="recipient-wishlist-subtitle">Пожелания от вашего подопечного</p>
+                </div>
+                <span class="count-pill" id="recipient-wishes-count">0</span>
+              </div>
+
+              <div id="recipient-wishlist-container" class="wish-grid" aria-live="polite">
+                <!-- Rendered dynamically -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>SECRET SANTA — Подари немного новогоднего волшебства</span>
+      <span class="footer-note">Работает на бесплатном тарифе Firebase (Auth + Firestore)</span>
+    </div>
+  </footer>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-card">
+      <h3 id="confirm-modal-title">Подтвердите действие</h3>
+      <p id="confirm-modal-text" class="muted-text"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="btn-modal-cancel">Отмена</button>
+        <button type="button" class="btn btn-danger" id="btn-modal-confirm">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Loading Overlay -->
+  <div id="loading-overlay" class="loading-overlay hidden" role="status" aria-live="polite">
+    <div class="spinner-box">
+      <div class="spinner" aria-hidden="true"></div>
+      <div id="loading-text">Загрузка...</div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Main App Entry Module -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

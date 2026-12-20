@@ -1,0 +1,125 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(roomId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid));
+    }
+
+    function isHost(roomId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/rooms/$(roomId)).data.hostUid == request.auth.uid;
+    }
+
+    function roomAfter(roomId) {
+      return getAfter(/databases/$(database)/documents/rooms/$(roomId)).data;
+    }
+
+    function roomBefore(roomId) {
+      return get(/databases/$(database)/documents/rooms/$(roomId)).data;
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && request.resource.data.code == roomId
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.participantCount == 1
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 80;
+
+      // Разрешаем:
+      // 1) новому участнику увеличить participantCount на +1 (пока waiting)
+      // 2) организатору перевести статус waiting -> drawn (жеребьёвка)
+      // 3) организатору сбросить статус drawn -> waiting (сброс)
+      allow update: if isSignedIn() && (
+        (
+          resource.data.status == 'waiting'
+          && request.resource.data.status == 'waiting'
+          && request.resource.data.hostUid == resource.data.hostUid
+          && request.resource.data.code == resource.data.code
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participantCount'])
+          && request.resource.data.participantCount == resource.data.participantCount + 1
+          && !exists(/databases/$(database)/documents/rooms/$(roomId)/participants/$(request.auth.uid))
+          && (resource.data.maxParticipants == null || request.resource.data.participantCount <= resource.data.maxParticipants)
+        ) || (
+          resource.data.hostUid == request.auth.uid
+          && request.resource.data.hostUid == resource.data.hostUid
+          && request.resource.data.code == resource.data.code
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'drawnAt', 'participantCount'])
+          && (
+            (resource.data.status == 'waiting' && request.resource.data.status == 'drawn' && request.resource.data.participantCount >= 3) ||
+            (resource.data.status == 'drawn' && request.resource.data.status == 'waiting')
+          )
+        )
+      );
+
+      allow delete: if false;
+
+      match /participants/{uid} {
+        allow get: if isSignedIn() && (request.auth.uid == uid || isMember(roomId));
+        allow list: if isMember(roomId);
+
+        allow create: if isSignedIn()
+          && request.auth.uid == uid
+          && request.resource.data.uid == request.auth.uid
+          && roomAfter(roomId).status == 'waiting'
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 50
+          && (
+            (request.resource.data.isHost == true && roomAfter(roomId).hostUid == request.auth.uid) ||
+            (request.resource.data.isHost == false && roomAfter(roomId).hostUid != request.auth.uid)
+          );
+
+        allow update: if isSignedIn()
+          && request.auth.uid == uid
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.isHost == resource.data.isHost
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hasWishlist', 'wishlistCount']);
+
+        allow delete: if false;
+      }
+
+      // Вишлисты:
+      // - владелец читает и редактирует только свой
+      // - после жеребьёвки назначенный Тайный Санта читает вишлист своего получателя
+      match /wishlists/{ownerUid}/items/{itemId} {
+        allow read: if isSignedIn() && (
+          request.auth.uid == ownerUid ||
+          (
+            roomBefore(roomId).status == 'drawn' &&
+            exists(/databases/$(database)/documents/rooms/$(roomId)/assignments/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/rooms/$(roomId)/assignments/$(request.auth.uid)).data.recipientUid == ownerUid
+          )
+        );
+
+        allow create, update, delete: if isSignedIn() && request.auth.uid == ownerUid;
+      }
+
+      // Назначения:
+      // - каждый участник читает ТОЛЬКО своё (giverUid == request.auth.uid)
+      // - записывать/удалять при запуске или сбросе может только организатор
+      match /assignments/{giverUid} {
+        allow get: if isSignedIn() && request.auth.uid == giverUid;
+        allow list: if false;
+        allow create, delete: if isHost(roomId);
+        allow update: if false;
+      }
+    }
+  }
+}
